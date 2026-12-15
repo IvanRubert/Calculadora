@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,7 +122,6 @@ private val toolCategories = listOf(
     ToolCategory("Salud", listOf(ToolId.BMI))
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MenuScreen(
     active: RootTab,
@@ -136,34 +138,42 @@ fun MenuScreen(
             onTools = onTools,
             onSettings = onSettings
         )
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            toolCategories.forEach { category ->
-                Text(
-                    text = category.title,
-                    color = CalcColors.Accent,
-                    fontSize = 13.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
-                )
-                FlowRow(modifier = Modifier.fillMaxWidth(), maxItemsInEachRow = 3) {
-                    category.items.forEach { tool ->
-                        Box(modifier = Modifier.fillMaxWidth(1f / 3f)) {
-                            ToolGridTile(
-                                icon = toolIcon(tool),
-                                label = tool.title,
-                                onClick = { onTool(tool) }
-                            )
+            val columns = if (maxWidth >= 340.dp) 3 else 2
+            Column(modifier = Modifier.fillMaxWidth()) {
+                toolCategories.forEach { category ->
+                    Text(
+                        text = category.title,
+                        color = CalcColors.Accent,
+                        fontSize = 13.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                    )
+                    category.items.chunked(columns).forEach { rowItems ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            rowItems.forEach { tool ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    ToolGridTile(
+                                        icon = toolIcon(tool),
+                                        label = tool.title,
+                                        onClick = { onTool(tool) }
+                                    )
+                                }
+                            }
+                            repeat(columns - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
+                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -179,6 +189,47 @@ private val accentOptions = listOf(
     "Rojo" to 0xFFE05252L
 )
 
+private enum class ChangeKind(val label: String, val color: Long) {
+    FIX("Correcciones", 0xFFE0A52BL),
+    NEW("Novedades", 0xFF39B56AL)
+}
+
+private data class ChangeEntry(val kind: ChangeKind, val text: String)
+private data class VersionChangelog(val version: String, val entries: List<ChangeEntry>)
+
+private val changelog = listOf(
+    VersionChangelog(
+        version = "1.1",
+        entries = listOf(
+            ChangeEntry(
+                ChangeKind.FIX,
+                "En TOOLS, la cuadrícula pasa a 2 columnas cuando no caben 3 y se ajusta al ancho de la pantalla."
+            ),
+            ChangeEntry(
+                ChangeKind.FIX,
+                "La calculadora se adapta al modo horizontal para verse completa."
+            ),
+            ChangeEntry(
+                ChangeKind.FIX,
+                "Al girar la pantalla se mantiene la sección actual."
+            ),
+            ChangeEntry(
+                ChangeKind.NEW,
+                "Registro de cambios en la pantalla de Ajustes."
+            )
+        )
+    ),
+    VersionChangelog(
+        version = "1.0",
+        entries = listOf(
+            ChangeEntry(
+                ChangeKind.NEW,
+                "Versión inicial de la calculadora."
+            )
+        )
+    )
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
@@ -192,6 +243,7 @@ fun SettingsScreen(
     val currentVersion = remember(context) { currentVersionName(context) }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
+    var showChangelog by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
     var downloadedUpdate by remember { mutableStateOf<DownloadedUpdate?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -271,6 +323,33 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable { showChangelog = true }
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Registro de cambios",
+                        color = CalcColors.TextPrimary,
+                        fontSize = 15.sp
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "Novedades y correcciones por versión",
+                        color = CalcColors.TextMuted,
+                        fontSize = 11.sp
+                    )
+                }
+                Text(
+                    "v$currentVersion",
+                    color = CalcColors.Accent,
+                    fontSize = 12.sp
+                )
+            }
+            HorizontalDivider(color = CalcColors.Divider)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .clickable(enabled = !checking && !downloading) {
                         checking = true
                         scope.launch {
@@ -310,6 +389,71 @@ fun SettingsScreen(
             AttributionFooter()
             Spacer(Modifier.height(12.dp))
         }
+    }
+
+    if (showChangelog) {
+        AlertDialog(
+            onDismissRequest = { showChangelog = false },
+            containerColor = CalcColors.MenuBackground,
+            title = {
+                Text("Registro de cambios", color = CalcColors.TextPrimary, fontSize = 17.sp)
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    changelog.forEachIndexed { index, release ->
+                        Text(
+                            text = "Versión ${release.version}",
+                            color = CalcColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        release.entries.forEach { entry ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Surface(
+                                    color = Color(entry.kind.color).copy(alpha = 0.18f),
+                                    contentColor = Color(entry.kind.color),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = entry.kind.label,
+                                        fontSize = 10.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    text = entry.text,
+                                    color = CalcColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        if (index != changelog.lastIndex) {
+                            Spacer(Modifier.height(10.dp))
+                            HorizontalDivider(color = CalcColors.Divider)
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showChangelog = false }) {
+                    Text("Cerrar", color = CalcColors.Accent)
+                }
+            }
+        )
     }
 
     when (val result = updateResult) {

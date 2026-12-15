@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,49 +86,73 @@ private fun CalculadoraApp(settings: SettingsStore) {
     val history = remember { HistoryStore(context) }
     val calculator = remember { CalculatorState(history, settings) }
 
-    var root by remember { mutableStateOf(RootTab.CALCULATOR) }
-    var detail by remember { mutableStateOf<Detail?>(null) }
+    var rootName by rememberSaveable { mutableStateOf(RootTab.CALCULATOR.name) }
+    var detailType by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailToolName by rememberSaveable { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = detail != null) { detail = null }
-    BackHandler(enabled = detail == null && root != RootTab.CALCULATOR) { root = RootTab.CALCULATOR }
+    val root = runCatching { RootTab.valueOf(rootName) }.getOrDefault(RootTab.CALCULATOR)
+    val detail: Detail? = when (detailType) {
+        "history" -> Detail.History
+        "tool" -> detailToolName?.let { name ->
+            runCatching { Detail.Tool(ToolId.valueOf(name)) }.getOrNull()
+        }
+        else -> null
+    }
+
+    fun setRoot(tab: RootTab) {
+        rootName = tab.name
+    }
+
+    fun clearDetail() {
+        detailType = null
+        detailToolName = null
+    }
+
+    fun openTool(tool: ToolId) {
+        detailType = "tool"
+        detailToolName = tool.name
+    }
+
+    BackHandler(enabled = detail != null) { clearDetail() }
+    BackHandler(enabled = detail == null && root != RootTab.CALCULATOR) { setRoot(RootTab.CALCULATOR) }
 
     when (val current = detail) {
         Detail.History -> HistoryScreen(
             history = history,
-            onBack = { detail = null },
+            onBack = { clearDetail() },
             onOpenEntry = { expression, result ->
                 calculator.recall(expression, result)
-                detail = null
-                root = RootTab.CALCULATOR
+                clearDetail()
+                setRoot(RootTab.CALCULATOR)
             }
         )
 
         is Detail.Tool -> ToolHost(
             id = current.id,
-            onBack = { detail = null }
+            onBack = { clearDetail() }
         )
 
         null -> when (root) {
             RootTab.CALCULATOR -> CalculatorScreen(
                 state = calculator,
-                onOpenTools = { root = RootTab.TOOLS },
-                onOpenSettings = { root = RootTab.SETTINGS },
-                onOpenHistory = { detail = Detail.History }
+                onOpenTools = { setRoot(RootTab.TOOLS) },
+                onOpenSettings = { setRoot(RootTab.SETTINGS) },
+                onOpenHistory = { detailType = "history"; detailToolName = null }
             )
 
             RootTab.TOOLS -> MenuScreen(
                 active = root,
-                onCalculator = { root = RootTab.CALCULATOR },
-                onTools = { root = RootTab.TOOLS },
-                onSettings = { root = RootTab.SETTINGS },
-                onTool = { detail = Detail.Tool(it) }
+                onCalculator = { setRoot(RootTab.CALCULATOR) },
+                onTools = { setRoot(RootTab.TOOLS) },
+                onSettings = { setRoot(RootTab.SETTINGS) },
+                onTool = { openTool(it) }
             )
 
             RootTab.SETTINGS -> SettingsScreen(
                 settings = settings,
-                onCalculator = { root = RootTab.CALCULATOR },
-                onTools = { root = RootTab.TOOLS },
-                onSettings = { root = RootTab.SETTINGS }
+                onCalculator = { setRoot(RootTab.CALCULATOR) },
+                onTools = { setRoot(RootTab.TOOLS) },
+                onSettings = { setRoot(RootTab.SETTINGS) }
             )
         }
     }

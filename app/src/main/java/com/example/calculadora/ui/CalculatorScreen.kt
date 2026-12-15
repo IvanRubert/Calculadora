@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -322,7 +323,8 @@ fun CalculatorScreen(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize().background(CalcColors.Background)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(CalcColors.Background)) {
+        val landscape = maxWidth > maxHeight
         Column(modifier = Modifier.fillMaxSize()) {
             RootTopBar(
                 active = RootTab.CALCULATOR,
@@ -337,30 +339,71 @@ fun CalculatorScreen(
                     )
                 }
             )
-            DisplayArea(
-                state = state,
-                onOpenHistory = onOpenHistory,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
-            AnimatedContent(
-                targetState = state.scientific,
-                transitionSpec = {
-                    if (targetState) {
-                        (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith
-                            (fadeOut() + scaleOut(targetScale = 1.04f))
-                    } else {
-                        (fadeIn() + scaleIn(initialScale = 1.04f)) togetherWith
-                            (fadeOut() + scaleOut(targetScale = 0.96f))
+            if (landscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    DisplayArea(
+                        state = state,
+                        onOpenHistory = onOpenHistory,
+                        modifier = Modifier
+                            .weight(0.42f)
+                            .fillMaxHeight()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.58f)
+                            .fillMaxHeight()
+                    ) {
+                        CalculatorKeypad(
+                            state = state,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
-                },
-                label = "calculator-mode"
-            ) { scientific ->
-                if (scientific) {
-                    ScientificKeypad(state = state)
-                } else {
-                    BasicKeypad(state = state)
                 }
+            } else {
+                DisplayArea(
+                    state = state,
+                    onOpenHistory = onOpenHistory,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+                CalculatorKeypad(
+                    state = state,
+                    modifier = if (state.scientific) {
+                        Modifier.fillMaxWidth().height(423.dp)
+                    } else {
+                        Modifier.fillMaxWidth().height(372.dp)
+                    }
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun CalculatorKeypad(state: CalculatorState, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = state.scientific,
+        transitionSpec = {
+            if (targetState) {
+                (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith
+                    (fadeOut() + scaleOut(targetScale = 1.04f))
+            } else {
+                (fadeIn() + scaleIn(initialScale = 1.04f)) togetherWith
+                    (fadeOut() + scaleOut(targetScale = 0.96f))
+            }
+        },
+        label = "calculator-mode",
+        modifier = modifier
+    ) { scientific ->
+        if (scientific) {
+            ScientificKeypad(state = state, modifier = Modifier.fillMaxSize())
+        } else {
+            BasicKeypad(state = state, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -471,12 +514,11 @@ private fun DisplayArea(
 }
 
 @Composable
-private fun BasicKeypad(state: CalculatorState) {
+private fun BasicKeypad(state: CalculatorState, modifier: Modifier = Modifier) {
     val clear = state.clearLabel()
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(372.dp)
             .padding(horizontal = 8.dp)
     ) {
         BasicRow(
@@ -560,7 +602,7 @@ private fun BasicKey(key: String, state: CalculatorState, modifier: Modifier = M
 }
 
 @Composable
-private fun ScientificKeypad(state: CalculatorState) {
+private fun ScientificKeypad(state: CalculatorState, modifier: Modifier = Modifier) {
     val secondary = state.second
     val clear = state.clearLabel()
     val sinLabel = if (secondary) "sin⁻¹" else "sin"
@@ -571,9 +613,8 @@ private fun ScientificKeypad(state: CalculatorState) {
     val sqrtLabel = if (secondary) "x²" else "√x"
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(423.dp)
             .padding(horizontal = 4.dp)
     ) {
         SciRow(
